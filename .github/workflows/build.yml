@@ -1,0 +1,39 @@
+name: Build RustResize Windows Standalone
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build standalone RustResize.exe
+        shell: pwsh
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
+        run: |
+          if (Test-Path "Cargo.toml") {
+            cargo build --release
+            Copy-Item "target\release\RustResize.exe" "RustResize.exe"
+          } elseif (Test-Path "RustResize\Cargo.toml") {
+            Set-Location "RustResize"
+            cargo build --release
+            Copy-Item "target\release\RustResize.exe" "..\RustResize.exe"
+          } else {
+            Write-Error "Could not find Cargo.toml. Make sure you uploaded the extracted RustResize files."
+            exit 1
+          }
+
+      - name: Upload RustResize.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: RustResize-Windows-11-Standalone
+          path: RustResize.exe
+          if-no-files-found: error
