@@ -6,30 +6,32 @@ on:
 
 jobs:
   build-windows:
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Rust stable toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Build standalone RustResize.exe
-        shell: pwsh
-        env:
-          RUSTFLAGS: "-C target-feature=+crt-static"
+      - name: Cross-compile Windows 11 standalone .exe on Linux
         run: |
-          if (Test-Path "Cargo.toml") {
-            cargo build --release
-            Copy-Item "target\release\RustResize.exe" "RustResize.exe"
-          } elseif (Test-Path "RustResize\Cargo.toml") {
-            Set-Location "RustResize"
-            cargo build --release
-            Copy-Item "target\release\RustResize.exe" "..\RustResize.exe"
-          } else {
-            Write-Error "Could not find Cargo.toml. Make sure you uploaded the extracted RustResize files."
+          if [ -f "Cargo.toml" ]; then
+            WORKDIR="/io"
+            OUT="target/x86_64-pc-windows-msvc/release/RustResize.exe"
+          elif [ -f "RustResize/Cargo.toml" ]; then
+            WORKDIR="/io/RustResize"
+            OUT="RustResize/target/x86_64-pc-windows-msvc/release/RustResize.exe"
+          else
+            echo "Could not find Cargo.toml"
             exit 1
-          }
+          fi
+
+          docker run --rm \
+            -v "$PWD:/io" \
+            -w "$WORKDIR" \
+            -e RUSTFLAGS="-C target-feature=+crt-static" \
+            messense/cargo-xwin \
+            cargo xwin build --release --target x86_64-pc-windows-msvc
+
+          cp "$OUT" RustResize.exe
 
       - name: Upload RustResize.exe
         uses: actions/upload-artifact@v4
